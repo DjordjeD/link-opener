@@ -288,13 +288,35 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if current == nil { showNext() }
     }
 
+    // Demo mode (`LinkOpener --demo`): made-up profiles, nothing is opened.
+    // Used to take the README screenshot without showing real accounts.
+    var demo = false
+
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        guard demo else { return }
+        queue = [(URL(string: "https://www.figma.com/design/roadmap-q3")!,
+                  SourceApp(name: "Slack", bundleID: "com.tinyspeck.slackmacgap"))]
+        showNext()
+    }
+
+    static let demoProfiles: [Profile] = [
+        ("Personal", "me@gmail.com", Color(red: 0.85, green: 0.20, blue: 0.55)),
+        ("Work", "me@company.com", Color(red: 0.15, green: 0.45, blue: 0.90)),
+        ("Side Project", "hello@sideproject.io", Color(red: 0.10, green: 0.62, blue: 0.45)),
+        ("Client", "me@client.com", Color(red: 0.95, green: 0.55, blue: 0.10)),
+        ("Family", "family@gmail.com", Color(red: 0.50, green: 0.35, blue: 0.85)),
+    ].enumerated().map { i, p in
+        Profile(id: "Profile \(i)", name: p.0, email: p.1, color: p.2,
+                tint: p.2.opacity(0.35), picture: nil)
+    }
+
     func showNext() {
         guard !queue.isEmpty else { current = nil; return }
         let (url, source) = queue.removeFirst()
         current = url
-        profiles = loadProfiles()
+        profiles = demo ? Self.demoProfiles : loadProfiles()
         if profiles.isEmpty { openInChrome(url, profile: nil); showNext(); return }
-        if let p = ruleProfile(for: url, from: source, in: profiles) {
+        if !demo, let p = ruleProfile(for: url, from: source, in: profiles) {
             NSApp.activate()   // become active so we can hand focus to Chrome
             openInChrome(url, profile: p)
             current = nil
@@ -302,7 +324,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             return
         }
 
-        let lastID = UserDefaults.standard.string(forKey: lastKey)
+        let lastID = demo ? "Profile 1" : UserDefaults.standard.string(forKey: lastKey)
         let view = PickerView(url: url, profiles: profiles, lastID: lastID, source: source) { [weak self] p in
             self?.finish(with: p)
         }
@@ -330,6 +352,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         self.panel = panel
         NSApp.activate()
         panel.makeKeyAndOrderFront(nil)
+        if demo { print("window \(panel.windowNumber)"); fflush(stdout); return }
 
         NotificationCenter.default.addObserver(self, selector: #selector(panelLostFocus),
                                                name: NSWindow.didResignKeyNotification, object: panel)
@@ -375,6 +398,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
 let app = NSApplication.shared
 let delegate = AppDelegate()
+delegate.demo = CommandLine.arguments.contains("--demo")
 app.delegate = delegate
 app.setActivationPolicy(.accessory)
 app.run()

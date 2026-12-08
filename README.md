@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="docs/picker.png" width="386" alt="Link Opener's picker: a link from Slack, with five Chrome profiles to choose from">
+</p>
+
 # Link Opener
 
 **Open every link in the right Chrome profile.**
