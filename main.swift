@@ -54,8 +54,52 @@ func log(_ msg: String) {
     }
 }
 
+// Rules: sites that always open in a given profile, skipping the picker.
+// Edit ~/Library/Application Support/Link Opener/rules.json — no rebuild needed.
+// Keys are a profile name, email, or Chrome folder; values are domains
+// (a domain also matches its subdomains).
+let rulesPath = NSHomeDirectory() + "/Library/Application Support/Link Opener/rules.json"
+let defaultRules = """
+{
+  "serbiasistem": ["x.com", "twitter.com", "t.co", "espn.com", "github.com"]
+}
+
+"""
+
+func loadRules() -> [String: [String]] {
+    let fm = FileManager.default
+    if !fm.fileExists(atPath: rulesPath) {
+        try? fm.createDirectory(atPath: (rulesPath as NSString).deletingLastPathComponent,
+                                withIntermediateDirectories: true)
+        try? defaultRules.write(toFile: rulesPath, atomically: true, encoding: .utf8)
+    }
+    guard let data = fm.contents(atPath: rulesPath),
+          let rules = try? JSONSerialization.jsonObject(with: data) as? [String: [String]] else {
+        log("rules.json missing or invalid"); return [:]
+    }
+    return rules
+}
+
+func ruleProfile(for url: URL, in profiles: [Profile]) -> Profile? {
+    guard var host = url.host?.lowercased() else { return nil }
+    if host.hasPrefix("www.") { host = String(host.dropFirst(4)) }
+    for (key, domains) in loadRules() {
+        let k = key.lowercased()
+        guard domains.contains(where: { let d = $0.lowercased(); return host == d || host.hasSuffix("." + d) }),
+              let p = profiles.first(where: { $0.name.lowercased() == k || $0.email.lowercased() == k || $0.id.lowercased() == k })
+        else { continue }
+        return p
+    }
+    return nil
+}
+
 func activateChrome() {
-    NSRunningApplication.runningApplications(withBundleIdentifier: chromeID).first?.activate()
+    // Going through the launcher works even when Link Opener isn't the active app
+    // (e.g. rule matches, where no picker was shown).
+    guard let chromeApp = NSWorkspace.shared.urlForApplication(withBundleIdentifier: chromeID) else { return }
+    let cfg = NSWorkspace.OpenConfiguration()
+    cfg.activates = true
+    NSWorkspace.shared.openApplication(at: chromeApp, configuration: cfg) { _, _ in }
 }
 
 func openInChrome(_ url: URL, profile: Profile?) {
@@ -197,6 +241,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         current = url
         profiles = loadProfiles()
         if profiles.isEmpty { openInChrome(url, profile: nil); showNext(); return }
+        if let p = ruleProfile(for: url, in: profiles) {
+            log("rule match")
+            NSApp.activate()   // become active so we can hand focus to Chrome
+            openInChrome(url, profile: p)
+            current = nil
+            showNext()
+            return
+        }
 
         let lastID = UserDefaults.standard.string(forKey: lastKey)
         let view = PickerView(url: url, profiles: profiles, lastID: lastID) { [weak self] p in
