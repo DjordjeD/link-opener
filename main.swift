@@ -112,10 +112,18 @@ func ruleProfile(for url: URL, from source: SourceApp?, in profiles: [Profile]) 
         return profiles.first { $0.name.lowercased() == k || $0.email.lowercased() == k || $0.id.lowercased() == k }
     }
 
-    // 1. Domain rules
+    // 1. Site rules: "github.com" (and subdomains), or "google.com/maps" (path prefix too)
+    let path = url.path.lowercased()
+    func matches(_ entry: String) -> Bool {
+        let parts = entry.split(separator: "/", maxSplits: 1).map(String.init)
+        guard let domain = parts.first, host == domain || host.hasSuffix("." + domain) else { return false }
+        guard parts.count == 2 else { return true }
+        let prefix = "/" + parts[1]
+        return path == prefix || path.hasPrefix(prefix.hasSuffix("/") ? prefix : prefix + "/")
+    }
     for (key, entries) in rules {
-        let domains = entries.map { $0.lowercased() }.filter { !$0.hasPrefix("app:") }
-        if !host.isEmpty, domains.contains(where: { host == $0 || host.hasSuffix("." + $0) }),
+        let sites = entries.map { $0.lowercased() }.filter { !$0.hasPrefix("app:") }
+        if !host.isEmpty, sites.contains(where: matches),
            let p = profile(key) {
             log("rule: \(host) → \(p.name)")
             return p

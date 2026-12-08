@@ -68,7 +68,8 @@ created empty on first run. Each key is a profile, and each value is a list of
 ```
 
 - **Sites:** a domain also matches its subdomains: `github.com` covers
-  `gist.github.com`.
+  `gist.github.com`. Add a path to match only part of a site:
+  `google.com/maps` catches Google Maps without catching Google Search.
 - **Apps:** `app:` plus the app's name (`app:Slack`) or bundle ID
   (`app:com.tinyspeck.slackmacgap`) sends every link clicked in that app to
   the profile.
