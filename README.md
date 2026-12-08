@@ -1,32 +1,95 @@
 # Link Opener
 
-A tiny macOS app you set as your default browser. Every link you click shows a
-picker with your Chrome profiles (photo + color), then opens the link in that
-profile's window and brings it to the front.
+**Open every link in the right Chrome profile.**
 
-- Click a profile, or press 1–9
-- Return = last used profile, Esc = cancel
-- Profiles, photos and colors are read from Chrome automatically
+If you have several Chrome profiles open (work, personal, a side project, each
+on its own desktop), clicking a link in Mail, Slack or WhatsApp usually drops
+it into whichever profile you used last. Link Opener fixes that.
 
-## Rules (skip the picker)
+Set it as your default browser. When you click a link, a small picker pops up
+next to your mouse with your Chrome profiles, each shown with its Google photo
+and Chrome color. Pick one, and the link opens in that profile's window, which
+comes to the front.
 
-`~/Library/Application Support/Link Opener/rules.json` sends sites straight to a
-profile. Keys are a profile name, email or Chrome folder; values are domains
-(subdomains included). Changes apply on the next click, no rebuild.
+For sites you always open in the same profile, add a rule and the picker is
+skipped.
 
-```json
-{
-  "serbiasistem": ["x.com", "twitter.com", "t.co", "espn.com", "github.com", "facebook.com", "fb.com", "fb.me", "instagram.com", "instagr.am", "tiktok.com"]
-}
-```
+- Native macOS app, a single Swift file, no dependencies
+- Reads your profiles, photos and colors straight from Chrome, nothing to set up
+- Optional rules by domain, in a plain JSON file
+- Runs in the background, no Dock icon
 
-## Build & install
+## Requirements
+
+- macOS 14 (Sonoma) or later
+- Google Chrome
+- Xcode Command Line Tools, for building (`xcode-select --install`)
+
+## Install
 
 ```bash
+git clone https://github.com/DjordjeD/link-opener.git
+cd link-opener
 ./build.sh
 ```
 
-Installs to `~/Applications/Link Opener.app`. Then pick it in
-System Settings → Desktop & Dock → Default web browser.
+This builds `Link Opener.app` and installs it to `~/Applications`.
 
-Log: `~/Library/Logs/LinkOpener.log`
+Then make it your default browser: **System Settings → Desktop & Dock →
+Default web browser → Link Opener**.
+
+## Using the picker
+
+| Action | Result |
+| --- | --- |
+| Click a profile | Open the link there |
+| `1`–`9` | Open in that profile, in list order |
+| `Return` | Open in the profile you used last (marked ↩) |
+| `Esc` or click elsewhere | Cancel |
+
+Links you click inside Chrome stay in Chrome and don't go through Link Opener.
+
+## Rules: skip the picker for some sites
+
+Rules live in `~/Library/Application Support/Link Opener/rules.json`, which is
+created empty on first run. Each key is a profile and each value is a list of
+domains to send there:
+
+```json
+{
+  "Personal": ["x.com", "t.co", "youtube.com", "instagram.com"],
+  "you@work.com": ["notion.so", "linear.app", "figma.com"],
+  "Profile 2": ["github.com"]
+}
+```
+
+- A profile can be named by its **name** as Chrome shows it, its **email**,
+  or its **folder** (`Default`, `Profile 2`, …). Use the email if two
+  profiles share a name.
+- A domain also matches its subdomains: `github.com` covers
+  `gist.github.com`.
+- Changes apply on the next click. You don't need to rebuild.
+
+See [`rules.example.json`](rules.example.json).
+
+## Troubleshooting
+
+- **Log:** `~/Library/Logs/LinkOpener.log` records every link and the profile
+  it went to.
+- **Undo:** set Chrome back as the default browser in System Settings.
+- **After a rebuild:** `build.sh` restarts the app. Your default-browser
+  setting is kept.
+
+## How it works
+
+- macOS sends `http`/`https` links to the default browser, which is Link Opener.
+- Profiles come from Chrome's `Local State` file. Photos are each profile's
+  `Google Profile Picture.png`.
+- To open a link, Link Opener runs Chrome's binary with
+  `--profile-directory=<folder> <url>`. When Chrome is already running, that
+  passes the link to the running Chrome, which puts it in that profile's
+  window. Link Opener then brings Chrome to the front.
+
+## License
+
+MIT

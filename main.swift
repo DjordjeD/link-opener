@@ -59,12 +59,9 @@ func log(_ msg: String) {
 // Keys are a profile name, email, or Chrome folder; values are domains
 // (a domain also matches its subdomains).
 let rulesPath = NSHomeDirectory() + "/Library/Application Support/Link Opener/rules.json"
-let defaultRules = """
-{
-  "serbiasistem": ["x.com", "twitter.com", "t.co", "espn.com", "github.com", "facebook.com", "fb.com", "fb.me", "instagram.com", "instagr.am", "tiktok.com"]
-}
-
-"""
+// A fresh install starts with no rules (always show the picker).
+// See rules.example.json for the format.
+let defaultRules = "{}\n"
 
 func loadRules() -> [String: [String]] {
     let fm = FileManager.default
