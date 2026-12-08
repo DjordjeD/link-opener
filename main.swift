@@ -54,10 +54,35 @@ func log(_ msg: String) {
     }
 }
 
-// Rules: sites that always open in a given profile, skipping the picker.
+// The app a link was clicked in (Slack, Mail, WhatsApp…).
+struct SourceApp {
+    let name: String
+    let bundleID: String
+}
+
+// Who sent us the link: the Apple event's sender if it's a normal app,
+// otherwise the app in front (the one you clicked in).
+func currentSourceApp() -> SourceApp? {
+    var app: NSRunningApplication?
+    if let event = NSAppleEventManager.shared().currentAppleEvent,
+       let pid = event.attributeDescriptor(forKeyword: keySenderPIDAttr)?.int32Value, pid > 0,
+       let sender = NSRunningApplication(processIdentifier: pid),
+       sender.activationPolicy == .regular {
+        app = sender
+    } else if let front = NSWorkspace.shared.frontmostApplication,
+              front.bundleIdentifier != Bundle.main.bundleIdentifier {
+        app = front
+    }
+    guard let app else { return nil }
+    return SourceApp(name: app.localizedName ?? "", bundleID: app.bundleIdentifier ?? "")
+}
+
+// Rules: links that always open in a given profile, skipping the picker.
 // Edit ~/Library/Application Support/Link Opener/rules.json — no rebuild needed.
-// Keys are a profile name, email, or Chrome folder; values are domains
-// (a domain also matches its subdomains).
+// Keys are a profile name, email, or Chrome folder. Values are:
+//   "github.com"   a domain (also matches its subdomains)
+//   "app:Slack"    links clicked in that app (app name or bundle ID)
+// Domain rules win over app rules.
 let rulesPath = NSHomeDirectory() + "/Library/Application Support/Link Opener/rules.json"
 // A fresh install starts with no rules (always show the picker).
 // See rules.example.json for the format.
@@ -77,15 +102,36 @@ func loadRules() -> [String: [String]] {
     return rules
 }
 
-func ruleProfile(for url: URL, in profiles: [Profile]) -> Profile? {
-    guard var host = url.host?.lowercased() else { return nil }
+func ruleProfile(for url: URL, from source: SourceApp?, in profiles: [Profile]) -> Profile? {
+    var host = url.host?.lowercased() ?? ""
     if host.hasPrefix("www.") { host = String(host.dropFirst(4)) }
-    for (key, domains) in loadRules() {
+    let rules = loadRules()
+
+    func profile(_ key: String) -> Profile? {
         let k = key.lowercased()
-        guard domains.contains(where: { let d = $0.lowercased(); return host == d || host.hasSuffix("." + d) }),
-              let p = profiles.first(where: { $0.name.lowercased() == k || $0.email.lowercased() == k || $0.id.lowercased() == k })
-        else { continue }
-        return p
+        return profiles.first { $0.name.lowercased() == k || $0.email.lowercased() == k || $0.id.lowercased() == k }
+    }
+
+    // 1. Domain rules
+    for (key, entries) in rules {
+        let domains = entries.map { $0.lowercased() }.filter { !$0.hasPrefix("app:") }
+        if !host.isEmpty, domains.contains(where: { host == $0 || host.hasSuffix("." + $0) }),
+           let p = profile(key) {
+            log("rule: \(host) → \(p.name)")
+            return p
+        }
+    }
+    // 2. Source-app rules
+    if let source = source {
+        let name = source.name.lowercased(), id = source.bundleID.lowercased()
+        for (key, entries) in rules {
+            let apps = entries.map { $0.lowercased() }.filter { $0.hasPrefix("app:") }
+                .map { String($0.dropFirst(4)).trimmingCharacters(in: .whitespaces) }
+            if apps.contains(where: { $0 == name || $0 == id }), let p = profile(key) {
+                log("rule: from \(source.name) → \(p.name)")
+                return p
+            }
+        }
     }
     return nil
 }
@@ -137,12 +183,20 @@ struct PickerView: View {
     let url: URL
     let profiles: [Profile]
     let lastID: String?
+    let source: SourceApp?
     let choose: (Profile?) -> Void
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text(url.host ?? url.absoluteString)
-                .font(.headline).lineLimit(1)
+            HStack(alignment: .firstTextBaseline) {
+                Text(url.host ?? url.absoluteString)
+                    .font(.headline).lineLimit(1)
+                Spacer()
+                if let source, !source.name.isEmpty {
+                    Text("from \(source.name)")
+                        .font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                }
+            }
             Text(url.absoluteString)
                 .font(.caption).foregroundStyle(.secondary)
                 .lineLimit(1).truncationMode(.middle)
@@ -221,25 +275,26 @@ final class KeyPanel: NSPanel {
 
 final class AppDelegate: NSObject, NSApplicationDelegate {
     var panel: KeyPanel?
-    var queue: [URL] = []
+    var queue: [(URL, SourceApp?)] = []
     var current: URL?
     var profiles: [Profile] = []
     var keyMonitor: Any?
     let lastKey = "lastProfileID"
 
     func application(_ application: NSApplication, open urls: [URL]) {
-        queue.append(contentsOf: urls)
+        let source = currentSourceApp()
+        log("link from \(source.map { "\($0.name) (\($0.bundleID))" } ?? "unknown app")")
+        queue.append(contentsOf: urls.map { ($0, source) })
         if current == nil { showNext() }
     }
 
     func showNext() {
         guard !queue.isEmpty else { current = nil; return }
-        let url = queue.removeFirst()
+        let (url, source) = queue.removeFirst()
         current = url
         profiles = loadProfiles()
         if profiles.isEmpty { openInChrome(url, profile: nil); showNext(); return }
-        if let p = ruleProfile(for: url, in: profiles) {
-            log("rule match")
+        if let p = ruleProfile(for: url, from: source, in: profiles) {
             NSApp.activate()   // become active so we can hand focus to Chrome
             openInChrome(url, profile: p)
             current = nil
@@ -248,7 +303,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
 
         let lastID = UserDefaults.standard.string(forKey: lastKey)
-        let view = PickerView(url: url, profiles: profiles, lastID: lastID) { [weak self] p in
+        let view = PickerView(url: url, profiles: profiles, lastID: lastID, source: source) { [weak self] p in
             self?.finish(with: p)
         }
         let host = NSHostingView(rootView: view)

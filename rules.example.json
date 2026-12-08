@@ -1,5 +1,5 @@
 {
-  "Personal": ["x.com", "twitter.com", "t.co", "youtube.com", "instagram.com", "facebook.com", "tiktok.com"],
-  "you@work.com": ["notion.so", "linear.app", "figma.com"],
+  "Personal": ["x.com", "twitter.com", "t.co", "youtube.com", "instagram.com", "app:WhatsApp"],
+  "you@work.com": ["notion.so", "linear.app", "figma.com", "app:Slack", "app:Mail"],
   "Profile 2": ["github.com"]
 }

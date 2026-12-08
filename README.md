@@ -16,7 +16,7 @@ skipped.
 
 - Native macOS app, a single Swift file, no dependencies
 - Reads your profiles, photos and colors straight from Chrome, nothing to set up
-- Optional rules by domain, in a plain JSON file
+- Optional rules by site or by the app you clicked in, in a plain JSON file
 - Runs in the background, no Dock icon
 
 ## Requirements
@@ -49,26 +49,34 @@ Default web browser → Link Opener**.
 
 Links you click inside Chrome stay in Chrome and don't go through Link Opener.
 
-## Rules: skip the picker for some sites
+## Rules: skip the picker
 
 Rules live in `~/Library/Application Support/Link Opener/rules.json`, which is
-created empty on first run. Each key is a profile and each value is a list of
-domains to send there:
+created empty on first run. Each key is a profile, and each value is a list of
+**sites** and **apps** whose links go there:
 
 ```json
 {
-  "Personal": ["x.com", "t.co", "youtube.com", "instagram.com"],
-  "you@work.com": ["notion.so", "linear.app", "figma.com"],
+  "Personal": ["x.com", "t.co", "youtube.com", "app:WhatsApp"],
+  "you@work.com": ["notion.so", "linear.app", "app:Slack", "app:Mail"],
   "Profile 2": ["github.com"]
 }
 ```
 
+- **Sites:** a domain also matches its subdomains: `github.com` covers
+  `gist.github.com`.
+- **Apps:** `app:` plus the app's name (`app:Slack`) or bundle ID
+  (`app:com.tinyspeck.slackmacgap`) sends every link clicked in that app to
+  the profile.
+- **Site rules win over app rules,** so with the example above, an `x.com`
+  link clicked in Slack still opens in Personal.
 - A profile can be named by its **name** as Chrome shows it, its **email**,
   or its **folder** (`Default`, `Profile 2`, …). Use the email if two
   profiles share a name.
-- A domain also matches its subdomains: `github.com` covers
-  `gist.github.com`.
 - Changes apply on the next click. You don't need to rebuild.
+- To find an app's exact name, click a link in it and check the log: each
+  entry says `link from <App> (<bundle ID>)`. The picker also shows
+  "from <App>" in its top corner.
 
 See [`rules.example.json`](rules.example.json).
 
