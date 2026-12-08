@@ -16,7 +16,7 @@ profile. Keys are a profile name, email or Chrome folder; values are domains
 
 ```json
 {
-  "serbiasistem": ["x.com", "twitter.com", "t.co", "espn.com", "github.com"]
+  "serbiasistem": ["x.com", "twitter.com", "t.co", "espn.com", "github.com", "facebook.com", "fb.com", "fb.me", "instagram.com", "instagr.am", "tiktok.com"]
 }
 ```
 

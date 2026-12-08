@@ -61,7 +61,7 @@ func log(_ msg: String) {
 let rulesPath = NSHomeDirectory() + "/Library/Application Support/Link Opener/rules.json"
 let defaultRules = """
 {
-  "serbiasistem": ["x.com", "twitter.com", "t.co", "espn.com", "github.com"]
+  "serbiasistem": ["x.com", "twitter.com", "t.co", "espn.com", "github.com", "facebook.com", "fb.com", "fb.me", "instagram.com", "instagr.am", "tiktok.com"]
 }
 
 """
